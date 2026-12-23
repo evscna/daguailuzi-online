@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f3d97c"/>
+      <stop offset="100%" stop-color="#8c6e18"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="42" fill="#0f3b29"/>
+  <rect x="14" y="14" width="164" height="164" rx="34" fill="none" stroke="url(#g)" stroke-width="6"/>
+  <text x="96" y="122" font-size="92" font-weight="900" text-anchor="middle" fill="#fde68a" font-family="PingFang SC, Microsoft YaHei, sans-serif">怪</text>
+</svg>

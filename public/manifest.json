@@ -1,0 +1,18 @@
+{
+  "name": "大怪路子 · 6人联机",
+  "short_name": "大怪路子",
+  "description": "上海大怪路子 6人3v3 实时联机扑克",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1f18",
+  "theme_color": "#0c3323",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
