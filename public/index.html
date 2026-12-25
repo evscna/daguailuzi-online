@@ -1055,7 +1055,7 @@
       <li><strong>允许牌路（1/2/3/5张）：</strong>单张、对子、三张、五张牌型。不同张数不能互相压制。</li>
       <li><strong>五路牌型大小（从小到大）：</strong><strong>杂顺（顺子）</strong> &lt; <strong>同花</strong> &lt; <strong>三带二（葫芦）</strong> &lt; <strong>四带一</strong> &lt; <strong>同花顺</strong> &lt; <strong>五同</strong>。</li>
       <li><strong>顺子规则：</strong>必须5张相连。<code>10JQKA</code> 最大，<code>A2345</code> 最小。将牌在顺子中还原为普通点数。</li>
-      <li><strong>计分与进贡：</strong>以头游（第1名）所在队为胜方：抓对手3家（1-2-3名）<strong>+8分/升3级</strong>；抓2家 <strong>+5分/升2级</strong>；抓1家 <strong>+3分/升1级</strong>；头游与末游同队不进贡不升级。下局开始时输方进贡最大牌、赢方还贡任意牌。</li>
+      <li><strong>出牌顺序（弈棋耍大牌）：</strong>首局随机庄家先出，此后每局均由<strong>上局头游</strong>先出，按<strong>逆时针</strong>顺序依次出牌；连续五家不出时，最后出牌方重获领出权。</li><li><strong>计分与进贡（弈棋耍大牌）：</strong>头家+五家+尾家 <strong>0分</strong>；头家+（二/三/四）+尾家 <strong>1分</strong>；头家抓对手1家 <strong>3分</strong>；抓对手2家 <strong>5分</strong>；抓对手3家（1-2-3名）<strong>8分</strong>。庄家方赢才按抓人数升级，闲家方赢则换打权（成为新庄家）。下局输方自动进贡最大牌、赢方还贡一张牌。</li>
     </ul>
   </div>
 </div>
@@ -1616,7 +1616,8 @@
     bubbles: {},
     scoreHistory: [],
     playerStats: {},
-    seenCounts: {}
+    seenCounts: {},
+    pendingTribute: null
   };
 
   function loadStats() {
@@ -1664,12 +1665,13 @@
     if (state.aiTimer) { clearTimeout(state.aiTimer); state.aiTimer = null; }
     if (!keepScores) {
       state.round = 1;
-      state.dealer = 0;
-      state.dealerTeam = 'red';
+      state.dealer = Math.floor(Math.random() * 6);
+      state.dealerTeam = state.dealer % 2 === 0 ? 'red' : 'blue';
       state.redLevelIdx = 0;
       state.blueLevelIdx = 0;
       state.redScore = 0;
       state.blueScore = 0;
+      state.pendingTribute = null;
     }
     state.trumpRank = currentTrumpRank();
     state.lastPlay = null;
@@ -1688,10 +1690,33 @@
       p.finishedRank = null;
     });
 
+    let tributeMsg = '';
+    if (state.pendingTribute && state.pendingTribute.givers.length > 0) {
+      const { givers, receivers } = state.pendingTribute;
+      for (let i = 0; i < Math.min(givers.length, receivers.length); i++) {
+        const g = state.players[givers[i]];
+        const r = state.players[receivers[i]];
+        if (!g || !r || g.hand.length === 0 || r.hand.length === 0) continue;
+        // 进贡：系统自动选最大牌
+        g.hand = sortCards(g.hand, 'rank', state.trumpRank);
+        const tribCard = g.hand.shift();
+        r.hand.push(tribCard);
+        // 还贡：选一张非将非怪的最小牌还给进贡方
+        r.hand = sortCards(r.hand, 'rank', state.trumpRank);
+        const nonTrumpIdx = [...r.hand].map((c, idx) => ({ c, idx })).reverse().find(x => !x.c.isWild && x.c.rank !== state.trumpRank)?.idx ?? (r.hand.length - 1);
+        const retCard = r.hand.splice(nonTrumpIdx, 1)[0];
+        g.hand.push(retCard);
+        g.hand = sortCards(g.hand, state.sortMode, state.trumpRank);
+        r.hand = sortCards(r.hand, state.sortMode, state.trumpRank);
+      }
+      tributeMsg = `（已按规则自动进贡/还贡 ${givers.length} 人）`;
+      state.pendingTribute = null;
+    }
+
     state.currentTurn = state.dealer;
     closeModal('modalResult');
     renderAll();
-    showToast(`第 ${state.round} 局开始！将牌：${RANK_LABELS[state.trumpRank]}，${state.players[state.dealer].name} 先出`);
+    showToast(`第 ${state.round} 局开始！将牌：${RANK_LABELS[state.trumpRank]}，头游 ${state.players[state.dealer].name} 逆时针先出${tributeMsg}`);
 
     if (!state.players[state.currentTurn].isHuman) {
       scheduleAI();
@@ -1832,35 +1857,40 @@
       pts = 3; levelUp = 1;
       summary = `${winTeam === 'red' ? '红队' : '蓝队'}获得头游并抓住对手一家！+${pts}分`;
     } else {
-      const winTeamRanks = state.players.filter(p => p.team === winTeam).map(p => p.finishedRank);
-      pts = winTeamRanks.includes(6) ? 0 : 1;
+      const winTeamRanks = state.players.filter(p => p.team === winTeam).map(p => p.finishedRank).sort((a, b) => a - b);
+      // 弈棋耍大牌官方计分：头家+五家+尾家=0分；头家+(二/三/四)+尾家=1分
+      const isOneFiveSix = winTeamRanks[0] === 1 && winTeamRanks[1] === 5 && winTeamRanks[2] === 6;
+      pts = isOneFiveSix ? 0 : 1;
       levelUp = 0;
-      summary = `平局！头游与末游同队（或交错），双方不升级、不进贡。`;
+      summary = isOneFiveSix
+        ? `弈棋耍大牌结算：头家+五家+尾家，得 0 分，不升级、不进贡。`
+        : `弈棋耍大牌结算：头家+${FINISH_TITLES[winTeamRanks[1]-1]}+尾家，得 1 分，不升级、不进贡。`;
     }
 
+    // 弈棋耍大牌官方规则：下局一律由上局头游首先出牌；庄家方赢才升级，闲家方赢则获得换打权（坐庄）
+    state.dealer = firstSeat;
     if (winTeam === 'red') {
       state.redScore += pts;
       if (state.dealerTeam === 'red') {
         state.redLevelIdx = Math.min(LEVEL_ORDER.length - 1, state.redLevelIdx + levelUp);
-      } else if (levelUp > 0) {
-        state.dealerTeam = 'red';
-        state.dealer = firstSeat;
       } else {
         state.dealerTeam = 'red';
-        state.dealer = firstSeat;
       }
     } else {
       state.blueScore += pts;
       if (state.dealerTeam === 'blue') {
         state.blueLevelIdx = Math.min(LEVEL_ORDER.length - 1, state.blueLevelIdx + levelUp);
-      } else if (levelUp > 0) {
-        state.dealerTeam = 'blue';
-        state.dealer = firstSeat;
       } else {
         state.dealerTeam = 'blue';
-        state.dealer = firstSeat;
       }
     }
+    // Prepare automatic tribute pairs for next round (输家末位 -> 赢家头游)
+    state.pendingTribute = caught > 0
+      ? {
+          givers: state.finishOrder.slice(6 - caught).reverse(),
+          receivers: state.finishOrder.slice(0, caught)
+        }
+      : null;
 
     document.getElementById('resultTitle').textContent = winTeam === 'red' ? '红队胜利！' : '蓝队胜利！';
     document.getElementById('resultSummary').textContent = summary;
@@ -2814,6 +2844,8 @@
 })();
 </script>
 </body>
+</html>
+
 </html>
 
 </html>

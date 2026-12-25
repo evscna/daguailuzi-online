@@ -13,7 +13,7 @@ const io = new Server(server, {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size, version: '4.0.0' }));
+app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size, version: '5.0.0' }));
 
 const SUITS = ['♠', '♥', '♣', '♦'];
 const RANK_LABELS = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A',16:'小怪',17:'大怪' };
@@ -232,8 +232,9 @@ function getOrCreateRoom(rawCode) {
       round: 1,
       started: false,
       gameOver: false,
-      dealer: 0,
+      dealer: Math.floor(Math.random() * 6),
       dealerTeam: 'red',
+      pendingTribute: null,
       redLevelIdx: 0,
       blueLevelIdx: 0,
       redScore: 0,
@@ -318,9 +319,29 @@ function startRound(room) {
   room.passCount = 0;
   room.finishOrder = [];
   room.seenCounts = {};
+  if (room.round === 1) room.dealerTeam = room.dealer % 2 === 0 ? 'red' : 'blue';
+  const trump = currentTrump(room);
   room.turn = room.dealer;
   for (let i = 0; i < 6; i++) {
     room.hands[i] = deck.slice(i * 27, (i + 1) * 27);
+  }
+  if (room.pendingTribute && room.pendingTribute.givers.length > 0) {
+    const { givers, receivers } = room.pendingTribute;
+    for (let i = 0; i < Math.min(givers.length, receivers.length); i++) {
+      const gh = room.hands[givers[i]];
+      const rh = room.hands[receivers[i]];
+      if (!gh || !rh || !gh.length || !rh.length) continue;
+      gh.sort((a, b) => cardPower(b.rank, trump) - cardPower(a.rank, trump));
+      const trib = gh.shift();
+      rh.push(trib);
+      rh.sort((a, b) => cardPower(b.rank, trump) - cardPower(a.rank, trump));
+      const retIdx = [...rh].map((c, idx) => ({ c, idx })).reverse().find(x => !x.c.isWild && x.c.rank !== trump)?.idx ?? (rh.length - 1);
+      const ret = rh.splice(retIdx, 1)[0];
+      gh.push(ret);
+    }
+    room.pendingTribute = null;
+  }
+  for (let i = 0; i < 6; i++) {
     const p = room.seats[i];
     if (p && !p.isAI && p.socketId) {
       io.to(p.socketId).emit('deal', { seat: i, hand: room.hands[i], room: publicState(room) });
@@ -344,21 +365,26 @@ function settleRound(room) {
   else if (caught === 2) { pts = 5; levelUp = 2; summary = `${winTeam === 'red' ? '红队' : '蓝队'}获得头游并抓住对手两家！+${pts}分`; }
   else if (caught === 1) { pts = 3; levelUp = 1; summary = `${winTeam === 'red' ? '红队' : '蓝队'}获得头游并抓住对手一家！+${pts}分`; }
   else {
-    const winRanks = room.seats.filter(p => p && p.team === winTeam).map(p => p.finishedRank);
-    pts = winRanks.includes(6) ? 0 : 1;
-    summary = '平局！头游与末游同队（或交错），双方不升级、不进贡。';
+    const winRanks = room.seats.filter(p => p && p.team === winTeam).map(p => p.finishedRank).sort((a, b) => a - b);
+    const isOneFiveSix = winRanks[0] === 1 && winRanks[1] === 5 && winRanks[2] === 6;
+    pts = isOneFiveSix ? 0 : 1;
+    summary = isOneFiveSix ? '弈棋耍大牌结算：头家+五家+尾家，得 0 分，不升级、不进贡。' : '弈棋耍大牌结算：头家+(二/三/四)+尾家，得 1 分，不升级、不进贡。';
   }
 
   const trumpLabel = RANK_LABELS[currentTrump(room)];
+  room.dealer = firstSeat; // 下局一律由上局头游先出
   if (winTeam === 'red') {
     room.redScore += pts;
     if (room.dealerTeam === 'red') room.redLevelIdx = Math.min(LEVEL_ORDER.length - 1, room.redLevelIdx + levelUp);
-    else { room.dealerTeam = 'red'; room.dealer = firstSeat; }
+    else room.dealerTeam = 'red';
   } else {
     room.blueScore += pts;
     if (room.dealerTeam === 'blue') room.blueLevelIdx = Math.min(LEVEL_ORDER.length - 1, room.blueLevelIdx + levelUp);
-    else { room.dealerTeam = 'blue'; room.dealer = firstSeat; }
+    else room.dealerTeam = 'blue';
   }
+  room.pendingTribute = caught > 0
+    ? { givers: room.finishOrder.slice(6 - caught).reverse(), receivers: room.finishOrder.slice(0, caught) }
+    : null;
 
   room.seats.forEach(p => {
     if (!p) return;
