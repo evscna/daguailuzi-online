@@ -17,8 +17,8 @@
     --red-team-bg: rgba(229, 72, 77, 0.18);
     --blue-team: #3b82f6;
     --blue-team-bg: rgba(59, 130, 246, 0.18);
-    --card-w: 62px;
-    --card-h: 88px;
+    --card-w: 70px;
+    --card-h: 100px;
     --card-radius: 7px;
     --ink: #f8fafc;
     --muted: #b6c9be;
@@ -545,7 +545,7 @@
   }
 
   .hand-row .card {
-    margin-left: -32px;
+    margin-left: -35px;
   }
   .hand-row .card:first-child { margin-left: 0; }
 
@@ -585,24 +585,26 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    line-height: 1;
+    line-height: 0.98;
     font-weight: 900;
-    font-size: 14px;
+    font-size: 20px;
+    letter-spacing: -0.5px;
   }
-  .c-corner .suit-sm { font-size: 12px; margin-top: 1px; }
+  .c-corner .suit-sm { font-size: 16px; margin-top: 2px; }
   .c-corner.joker-text {
-    font-size: 10px;
+    font-size: 13px;
+    font-weight: 900;
     writing-mode: vertical-rl;
-    letter-spacing: 1px;
+    letter-spacing: 2px;
     top: 5px;
-    left: 4px;
+    left: 5px;
   }
 
   .c-center {
     position: absolute;
     right: 6px;
-    bottom: 5px;
-    font-size: 28px;
+    bottom: 4px;
+    font-size: 32px;
     line-height: 1;
     opacity: 0.92;
   }
@@ -828,8 +830,10 @@
 
   /* Responsive adjustments */
   @media (max-width: 820px) {
-    :root { --card-w: 50px; --card-h: 72px; }
-    .hand-row .card { margin-left: -28px; }
+    :root { --card-w: 56px; --card-h: 80px; }
+    .hand-row .card { margin-left: -29px; }
+    .c-corner { font-size: 16px; }
+    .c-corner .suit-sm { font-size: 13px; }
     .seat { width: 112px; }
     .player-card { min-width: 106px; padding: 5px 7px; gap: 5px; }
     .avatar { width: 30px; height: 30px; font-size: 15px; }
@@ -842,10 +846,10 @@
   }
 
   @media (max-width: 520px) {
-    :root { --card-w: 44px; --card-h: 64px; }
-    .hand-row .card { margin-left: -24px; }
-    .c-corner { font-size: 11px; top: 3px; left: 4px; }
-    .c-corner .suit-sm { font-size: 10px; }
+    :root { --card-w: 48px; --card-h: 70px; }
+    .hand-row .card { margin-left: -25px; }
+    .c-corner { font-size: 14px; top: 3px; left: 4px; }
+    .c-corner .suit-sm { font-size: 12px; }
     .c-center { font-size: 20px; right: 4px; bottom: 4px; }
     .brand-title { font-size: 13px; }
     .btn { padding: 7px 11px; font-size: 12px; }
@@ -1049,7 +1053,7 @@
       <li><strong>大小顺序：</strong>大怪 &gt; 小怪 &gt; 将牌（当前庄家级牌） &gt; A &gt; K &gt; Q &gt; J &gt; 10 &gt; … &gt; 2（将牌除外）。</li>
       <li><strong>自由牌（万能牌）：</strong>大怪和小怪在除单张外的所有牌型中，可代替任意牌凑成最大牌型（例如：<code>333+大怪+4</code> 视为 <code>33334</code> 四带一）。在顺子中按小牌/补缺计算。</li>
       <li><strong>允许牌路（1/2/3/5张）：</strong>单张、对子、三张、五张牌型。不同张数不能互相压制。</li>
-      <li><strong>五张牌型大小：</strong><strong>五同</strong> &gt; <strong>同花顺</strong> &gt; <strong>四带一</strong> &gt; <strong>三带二（葫芦）</strong> &gt; <strong>同花</strong> &gt; <strong>杂顺</strong>。</li>
+      <li><strong>五路牌型大小（从小到大）：</strong><strong>杂顺（顺子）</strong> &lt; <strong>同花</strong> &lt; <strong>三带二（葫芦）</strong> &lt; <strong>四带一</strong> &lt; <strong>同花顺</strong> &lt; <strong>五同</strong>。</li>
       <li><strong>顺子规则：</strong>必须5张相连。<code>10JQKA</code> 最大，<code>A2345</code> 最小。将牌在顺子中还原为普通点数。</li>
       <li><strong>计分与进贡：</strong>以头游（第1名）所在队为胜方：抓对手3家（1-2-3名）<strong>+8分/升3级</strong>；抓2家 <strong>+5分/升2级</strong>；抓1家 <strong>+3分/升1级</strong>；头游与末游同队不进贡不升级。下局开始时输方进贡最大牌、赢方还贡任意牌。</li>
     </ul>
@@ -1611,7 +1615,8 @@
     aiTimer: null,
     bubbles: {},
     scoreHistory: [],
-    playerStats: {}
+    playerStats: {},
+    seenCounts: {}
   };
 
   function loadStats() {
@@ -1674,6 +1679,7 @@
     state.hintCache = [];
     state.hintIndex = 0;
     state.gameOver = false;
+    state.seenCounts = {};
 
     const deck = shuffle(createDeck3());
     state.players.forEach((p, i) => {
@@ -1712,6 +1718,7 @@
     p.hand = p.hand.filter(c => !idSet.has(c.id));
     p.lastAction = { type: 'play', cards, eval: evalObj };
 
+    cards.forEach(c => { state.seenCounts[c.rank] = (state.seenCounts[c.rank] || 0) + 1; });
     state.lastPlay = { seat, cards, eval: evalObj };
     state.passCount = 0;
 
@@ -1948,36 +1955,88 @@
       return;
     }
 
-    // Score each candidate move heuristically
+    // Card-counting helper: check if a rank is likely the highest unseen card left
+    function unseenOfRank(r) {
+      const total = (r === 16 || r === 17) ? 3 : 12;
+      const myCnt = p.hand.filter(c => c.rank === r).length;
+      return Math.max(0, total - (state.seenCounts[r] || 0) - myCnt);
+    }
+    const maxUnseenPower = (() => {
+      const ranks = [17, 16, state.trumpRank, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
+      for (const r of ranks) {
+        if (unseenOfRank(r) > 0) return cardPower(r, state.trumpRank);
+      }
+      return 0;
+    })();
+    const teammateLow = state.players.some(pl => pl.seat !== seat && pl.team === p.team && pl.finishedRank === null && pl.hand.length <= 4);
+
+    // Estimate how many turns needed to clear remaining cards after playing `cards`
+    function estTurnsLeft(remCards) {
+      const freq = {};
+      let wildsLeft = 0;
+      remCards.forEach(c => {
+        if (c.isWild) wildsLeft++;
+        else freq[c.rank] = (freq[c.rank] || 0) + 1;
+      });
+      let turns = 0;
+      Object.values(freq).forEach(cnt => {
+        if (cnt >= 5) turns += 1;
+        else if (cnt === 4) turns += 1;
+        else if (cnt === 3) turns += 1;
+        else if (cnt === 2) turns += 1;
+        else turns += 1;
+      });
+      return Math.max(0, turns - Math.floor(wildsLeft * 0.5));
+    }
+    const baseTurns = estTurnsLeft(p.hand);
+
+    // Pro-level heuristic scoring
     function scoreMove(m) {
       let sc = 0;
       const ev = m.eval;
+      const usedIds = new Set(m.cards.map(c => c.id));
+      const remHand = p.hand.filter(c => !usedIds.has(c.id));
+      const turnsSaved = baseTurns - estTurnsLeft(remHand);
+      const isBoss = ev.count <= 3 && ev.power >= maxUnseenPower;
       const breaksCombo = ev.count < 5 && m.cards.some(c => !c.isWild && rankFreq[c.rank] > ev.count);
 
+      if (m.cards.length === p.hand.length) return 1000; // Instant finish!
+
       if (!target) {
-        // Leading: clear 5-card combos first (excluding precious big bombs if hand > 8)
-        if (ev.count === 5) {
-          sc += 65 - ev.catWeight * 6 - ev.power * 0.4;
-          if (ev.catWeight >= 5 && p.hand.length > 8) sc -= 55;
-        } else if (ev.count === 3) {
-          sc += 48 - ev.power * 0.6;
-        } else if (ev.count === 2) {
-          sc += 38 - ev.power * 0.65;
+        // Leading: if teammate is about to win, feed a low single/pair!
+        if (teammateLow && p.hand.length > 4) {
+          if (ev.count === 1 || ev.count === 2) sc += 55 - ev.power * 1.1;
+          else sc -= 20;
         } else {
-          sc += 24 - ev.power * 0.7;
+          // Clear 5-card combos (straight/flush/full house) to save turns
+          if (ev.count === 5) {
+            sc += 78 - ev.catWeight * 7 - ev.power * 0.35;
+            if (ev.catWeight >= 5 && p.hand.length > 7) sc -= 65; // save SF/5-kind bombs
+          } else if (ev.count === 3) {
+            sc += 52 - ev.power * 0.55;
+          } else if (ev.count === 2) {
+            sc += 42 - ev.power * 0.6;
+          } else {
+            sc += 28 - ev.power * 0.72;
+          }
         }
-        // Save wildcards when leading with plenty of cards
-        if (m.wildUsed > 0 && p.hand.length > 7) sc -= 45 * m.wildUsed;
-        if (breaksCombo) sc -= 35;
+        if (isBoss && p.hand.length > 4) sc -= 38; // hold true boss card for regain
+        if (m.wildUsed > 0 && p.hand.length > 6) sc -= 55 * m.wildUsed;
+        if (breaksCombo) sc -= 42;
+        sc += turnsSaved * 22;
       } else {
-        // Following: prefer lowest-cost valid beat, unless opponent is urgent
-        sc += 50 - ev.power * 0.7 - ev.catWeight * 8;
-        if (breaksCombo) sc -= opponentUrgent ? 10 : 40;
-        if (m.wildUsed > 0) sc -= opponentUrgent ? 8 : (p.hand.length > 7 ? 55 * m.wildUsed : 20 * m.wildUsed);
-        // Prefer emptying hand immediately!
-        if (m.cards.length === p.hand.length) sc += 200;
-        // If opponent is urgent, encourage playing strongest card to seize control
-        if (opponentUrgent && ev.count === target.count) sc += ev.power * 0.35;
+        // Following: minimize waste while aggressively blocking urgent opponents
+        sc += 55 - ev.power * 0.65 - ev.catWeight * 9;
+        sc += turnsSaved * 20;
+        if (breaksCombo) sc -= opponentUrgent ? 8 : 44;
+        if (m.wildUsed > 0) sc -= opponentUrgent ? 5 : (p.hand.length > 6 ? 65 * m.wildUsed : 18 * m.wildUsed);
+        if (opponentUrgent) {
+          // Strongly prefer seizing control with boss cards or big hands
+          if (isBoss) sc += 45;
+          sc += ev.power * 0.4;
+        } else if (isBoss && p.hand.length > 8 && lastPlayer && lastPlayer.hand.length > 10) {
+          sc -= 28;
+        }
       }
       return sc;
     }
@@ -2554,8 +2613,9 @@
       };
       if (sameSuit && bestSt() > 0) { const h = bestSt(); return { count: 5, category: 'STRAIGHT_FLUSH', catWeight: 5, power: h, tieBreak: [], label: `同花顺 (${RANK_LABELS[h]}高)` }; }
       if (u.length === 2) {
-        for (const r of u) if (4 - byR[r] <= wilds.length) return { count: 5, category: 'FOUR_PLUS_ONE', catWeight: 4, power: cardPower(r, trump), tieBreak: [], label: `四带一 (${RANK_LABELS[r]})` };
-        for (const r of u) { const o = u.find(x => x !== r); if (Math.max(0,3-byR[r])+Math.max(0,2-byR[o]) <= wilds.length) return { count: 5, category: 'FULL_HOUSE', catWeight: 3, power: cardPower(r, trump), tieBreak: [], label: `三带二 (${RANK_LABELS[r]})` }; }
+        const sortedU = [...u].sort((a, b) => cardPower(b, trump) - cardPower(a, trump));
+        for (const r of sortedU) if (4 - byR[r] <= wilds.length) return { count: 5, category: 'FOUR_PLUS_ONE', catWeight: 4, power: cardPower(r, trump), tieBreak: [], label: `四带一 (${RANK_LABELS[r]})` };
+        for (const r of sortedU) { const o = sortedU.find(x => x !== r); if (Math.max(0,3-byR[r])+Math.max(0,2-byR[o]) <= wilds.length) return { count: 5, category: 'FULL_HOUSE', catWeight: 3, power: cardPower(r, trump), tieBreak: [], label: `三带二 (${RANK_LABELS[r]})` }; }
       }
       if (sameSuit) {
         const ps = regs.map(c => cardPower(c.rank, trump)).sort((a,b)=>b-a);
@@ -2570,7 +2630,16 @@
     if (!cand) return false;
     if (!tgt) return true;
     if (cand.count !== tgt.count) return false;
-    if (cand.count === 5) return cand.catWeight !== tgt.catWeight ? cand.catWeight > tgt.catWeight : cand.power > tgt.power;
+    if (cand.count === 5) {
+      if (cand.catWeight !== tgt.catWeight) return cand.catWeight > tgt.catWeight;
+      if (cand.power !== tgt.power) return cand.power > tgt.power;
+      if (cand.category === 'FLUSH') {
+        for (let i = 0; i < Math.min((cand.tieBreak||[]).length, (tgt.tieBreak||[]).length); i++) {
+          if (cand.tieBreak[i] !== tgt.tieBreak[i]) return cand.tieBreak[i] > tgt.tieBreak[i];
+        }
+      }
+      return false;
+    }
     return cand.power > tgt.power;
   }
 
@@ -2745,6 +2814,8 @@
 })();
 </script>
 </body>
+</html>
+
 </html>
 
 </html>

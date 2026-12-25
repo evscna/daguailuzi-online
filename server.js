@@ -13,7 +13,7 @@ const io = new Server(server, {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
-app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size, version: '3.0.0' }));
+app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size, version: '4.0.0' }));
 
 const SUITS = ['♠', '♥', '♣', '♦'];
 const RANK_LABELS = { 2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K',14:'A',16:'小怪',17:'大怪' };
@@ -242,6 +242,7 @@ function getOrCreateRoom(rawCode) {
       lastPlay: null,
       passCount: 0,
       finishOrder: [],
+      seenCounts: {},
       scoreHistory: [],
       playerStats: {},
       seats: Array(6).fill(null),
@@ -316,6 +317,7 @@ function startRound(room) {
   room.lastPlay = null;
   room.passCount = 0;
   room.finishOrder = [];
+  room.seenCounts = {};
   room.turn = room.dealer;
   for (let i = 0; i < 6; i++) {
     room.hands[i] = deck.slice(i * 27, (i + 1) * 27);
@@ -402,6 +404,7 @@ function performPlay(room, seat, cardIds, evalObj) {
   if (played.length !== cardIds.length) return;
   room.hands[seat] = hand.filter(c => !idSet.has(c.id));
   p.lastAction = { type: 'play', cards: played, eval: evalObj };
+  played.forEach(c => { room.seenCounts[c.rank] = (room.seenCounts[c.rank] || 0) + 1; });
   room.lastPlay = { seat, cards: played, eval: evalObj };
   room.passCount = 0;
   if (!p.isAI && p.socketId) io.to(p.socketId).emit('handUpdate', { hand: room.hands[seat] });
@@ -476,23 +479,48 @@ function maybeScheduleAI(room) {
     const moves = findMoves(hand, target, trump);
     if (moves.length === 0) { performPass(room, seat); return; }
 
+    const tmLow = room.seats.some((pl, i) => pl && i !== seat && pl.team === cur.team && pl.finishedRank === null && room.hands[i].length <= 4);
+    const unseenOf = (r) => {
+      const tot = (r === 16 || r === 17) ? 3 : 12;
+      return Math.max(0, tot - (room.seenCounts[r] || 0) - hand.filter(c => c.rank === r).length);
+    };
+    const maxUnseen = (() => {
+      for (const r of [17, 16, trump, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2]) {
+        if (unseenOf(r) > 0) return cardPower(r, trump);
+      }
+      return 0;
+    })();
+    const estTurns = (rem) => {
+      const f = {}; let w = 0;
+      rem.forEach(c => { if (c.isWild) w++; else f[c.rank] = (f[c.rank] || 0) + 1; });
+      return Math.max(0, Object.keys(f).length - Math.floor(w * 0.5));
+    };
+    const baseTurns = estTurns(hand);
+
     const scoreMove = (m) => {
       let sc = 0;
       const ev = m.eval;
+      if (m.cards.length === hand.length) return 1000;
+      const used = new Set(m.cards.map(c => c.id));
+      const turnsSaved = baseTurns - estTurns(hand.filter(c => !used.has(c.id)));
+      const isBoss = ev.count <= 3 && ev.power >= maxUnseen;
       const breaks = ev.count < 5 && m.cards.some(c => !c.isWild && rankFreq[c.rank] > ev.count);
       if (!target) {
-        if (ev.count === 5) { sc += 65 - ev.catWeight * 6 - ev.power * 0.4; if (ev.catWeight >= 5 && hand.length > 8) sc -= 55; }
-        else if (ev.count === 3) sc += 48 - ev.power * 0.6;
-        else if (ev.count === 2) sc += 38 - ev.power * 0.65;
-        else sc += 24 - ev.power * 0.7;
-        if (m.wildUsed > 0 && hand.length > 7) sc -= 45 * m.wildUsed;
-        if (breaks) sc -= 35;
+        if (tmLow && hand.length > 4) sc += (ev.count <= 2 ? 55 - ev.power * 1.1 : -20);
+        else if (ev.count === 5) { sc += 78 - ev.catWeight * 7 - ev.power * 0.35; if (ev.catWeight >= 5 && hand.length > 7) sc -= 65; }
+        else if (ev.count === 3) sc += 52 - ev.power * 0.55;
+        else if (ev.count === 2) sc += 42 - ev.power * 0.6;
+        else sc += 28 - ev.power * 0.72;
+        if (isBoss && hand.length > 4) sc -= 38;
+        if (m.wildUsed > 0 && hand.length > 6) sc -= 55 * m.wildUsed;
+        if (breaks) sc -= 42;
+        sc += turnsSaved * 22;
       } else {
-        sc += 50 - ev.power * 0.7 - ev.catWeight * 8;
-        if (breaks) sc -= oppUrgent ? 10 : 40;
-        if (m.wildUsed > 0) sc -= oppUrgent ? 8 : (hand.length > 7 ? 55 * m.wildUsed : 20 * m.wildUsed);
-        if (m.cards.length === hand.length) sc += 200;
-        if (oppUrgent && ev.count === target.count) sc += ev.power * 0.35;
+        sc += 55 - ev.power * 0.65 - ev.catWeight * 9 + turnsSaved * 20;
+        if (breaks) sc -= oppUrgent ? 8 : 44;
+        if (m.wildUsed > 0) sc -= oppUrgent ? 5 : (hand.length > 6 ? 65 * m.wildUsed : 18 * m.wildUsed);
+        if (oppUrgent) { if (isBoss) sc += 45; sc += ev.power * 0.4; }
+        else if (isBoss && hand.length > 8) sc -= 28;
       }
       return sc;
     };
