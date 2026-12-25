@@ -852,6 +852,75 @@
     .seat-grid { grid-template-columns: 1fr; }
     .quick-chat { right: 8px; bottom: 142px; }
   }
+
+  /* Custom Joker SVG art */
+  .c-joker-art {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 44px;
+    height: 60px;
+    pointer-events: none;
+  }
+  .seat-play .mini-cards .card .c-joker-art { display: none; }
+  .card.joker-big {
+    background: linear-gradient(155deg, #fff7f7 0%, #fee2e2 55%, #fecaca 100%);
+    border: 1.5px solid #dc2626;
+    color: #991b1b;
+    box-shadow: -2px 3px 10px rgba(220,38,38,0.28);
+  }
+  .card.joker-small {
+    background: linear-gradient(155deg, #f8fafc 0%, #e2e8f0 55%, #cbd5e1 100%);
+    border: 1.5px solid #334155;
+    color: #0f172a;
+    box-shadow: -2px 3px 10px rgba(15,23,42,0.28);
+  }
+  .card.joker-big .c-wild-tag {
+    background: linear-gradient(135deg, #dc2626, #f59e0b);
+  }
+  .card.joker-small .c-wild-tag {
+    background: linear-gradient(135deg, #334155, #6366f1);
+  }
+  .score-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .score-box {
+    border-radius: 12px;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.06);
+    text-align: center;
+  }
+  .score-box.red { border-color: rgba(229,72,77,0.5); background: rgba(229,72,77,0.14); }
+  .score-box.blue { border-color: rgba(59,130,246,0.5); background: rgba(59,130,246,0.14); }
+  .score-big { font-size: 26px; font-weight: 900; line-height: 1.1; margin: 4px 0; }
+  .lvl-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(0,0,0,0.35);
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .lvl-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  @media (max-width: 820px) {
+    .c-joker-art { width: 34px; height: 48px; }
+  }
+  @media (max-width: 520px) {
+    .c-joker-art { width: 28px; height: 40px; }
+  }
 </style>
 <meta name="theme-color" content="#0c3323">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -876,6 +945,7 @@
     </div>
     <div class="top-actions">
       <button class="icon-btn" id="btnLobby" title="联机大厅">联机房间</button>
+      <button class="icon-btn" id="btnScores" title="战绩积分榜">战绩</button>
       <button class="icon-btn" id="btnRules" title="规则说明">规则</button>
       <button class="icon-btn active" id="btnSound" title="音效开关">音效:开</button>
       <button class="icon-btn" id="btnNewGame" title="新开一局">重开</button>
@@ -962,7 +1032,7 @@
       <button class="btn btn-play" id="btnStartFromLobby">开始 / 重开对局</button>
     </div>
     <div class="note-box">
-      <strong id="lobbyModeNote">联机状态：</strong><span id="lobbyStatusText">正在检测服务器…</span><br>点击「复制邀请」可生成专属链接发到微信群，好友点开即可直接入座；手机浏览器点击「添加到主屏幕」即可像 App 一样全屏打开。
+      <strong>关于真实公网联机：</strong>当前交互预览运行在本地浏览器中（5位队友/对手由智能AI托管，可即点即玩）。随附的 <code>daguailuzi-online-server.zip</code> 源码包内含完整 <strong>Node.js + Socket.IO</strong> 联机服务端与部署说明，部署到局域网或云端（如 Render / Railway）后，6位好友输入同一房间号即可真实实时联网对打。
     </div>
   </div>
 </div>
@@ -1002,6 +1072,30 @@
     <div id="tributeInfo" style="font-size:12px;color:#fde68a;margin:8px 0 12px;line-height:1.6;"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button class="btn btn-play" id="btnNextRound">开始下一局</button>
+    </div>
+  </div>
+</div>
+
+<!-- Scoreboard Modal -->
+<div class="modal-backdrop" id="modalScores">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 class="modal-title">积分榜与历史战绩</h2>
+      <button class="modal-close" data-close="modalScores">×</button>
+    </div>
+    <div class="score-cards" id="scoreSummaryCards"></div>
+    <div style="font-size:13px;font-weight:800;color:#fde68a;margin:8px 0 6px;">个人累计积分榜</div>
+    <table class="result-table">
+      <thead>
+        <tr><th>排名</th><th>玩家</th><th>队伍</th><th>积分</th><th>头游</th><th>胜局</th></tr>
+      </thead>
+      <tbody id="scoreLeaderTbody"></tbody>
+    </table>
+    <div style="font-size:13px;font-weight:800;color:#fde68a;margin:12px 0 6px;">最近对局记录</div>
+    <div id="scoreHistoryList" style="max-height:160px;overflow-y:auto;"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <button class="btn btn-pass" id="btnResetScores" style="padding:7px 12px;font-size:12px;">清零战绩</button>
+      <button class="btn btn-play" data-close="modalScores" style="padding:7px 16px;font-size:12px;">返回牌桌</button>
     </div>
   </div>
 </div>
@@ -1515,8 +1609,33 @@
     hintCacheKey: '',
     gameOver: false,
     aiTimer: null,
-    bubbles: {}
+    bubbles: {},
+    scoreHistory: [],
+    playerStats: {}
   };
+
+  function loadStats() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('dglz_stats_v1') || '{}');
+      if (Array.isArray(saved.scoreHistory)) state.scoreHistory = saved.scoreHistory;
+      if (saved.playerStats && typeof saved.playerStats === 'object') state.playerStats = saved.playerStats;
+    } catch (e) {}
+  }
+  function saveStats() {
+    try {
+      localStorage.setItem('dglz_stats_v1', JSON.stringify({
+        scoreHistory: state.scoreHistory.slice(0, 20),
+        playerStats: state.playerStats
+      }));
+    } catch (e) {}
+  }
+  function ensurePlayerStat(name, team) {
+    if (!state.playerStats[name]) {
+      state.playerStats[name] = { name, team, score: 0, firsts: 0, wins: 0, games: 0 };
+    }
+    state.playerStats[name].team = team;
+    return state.playerStats[name];
+  }
 
   function initPlayers() {
     state.players = DEFAULT_NAMES.map((name, idx) => ({
@@ -1754,6 +1873,27 @@
       ? `进贡规则：输方末 ${caught} 名下局自动向赢方前 ${caught} 名进贡最大单牌，赢方还贡任意牌。`
       : '本局无需进贡，直接由头游所在队坐庄开启下一局。';
 
+    // Update individual leaderboard stats
+    state.players.forEach(p => {
+      const st = ensurePlayerStat(p.name, p.team);
+      st.games += 1;
+      if (p.team === winTeam) {
+        st.score += pts;
+        if (pts > 0) st.wins += 1;
+      }
+      if (p.finishedRank === 1) st.firsts += 1;
+    });
+    state.scoreHistory.unshift({
+      round: state.round,
+      winTeam,
+      pts,
+      caught,
+      trump: RANK_LABELS[state.trumpRank],
+      first: state.players[firstSeat].name,
+      summary
+    });
+    saveStats();
+
     state.round++;
     openModal('modalResult');
   }
@@ -1771,33 +1911,93 @@
     if (p.isHuman || p.finishedRank !== null) return;
 
     const target = state.lastPlay ? state.lastPlay.eval : null;
-    const lastIsTeammate = state.lastPlay && state.players[state.lastPlay.seat].team === p.team;
+    const lastPlayer = state.lastPlay ? state.players[state.lastPlay.seat] : null;
+    const lastIsTeammate = lastPlayer && lastPlayer.team === p.team;
 
-    // If teammate played a strong card and is winning, often pass
+    // Count cards remaining on opposing team (urgent block detection)
+    const minOpponentCards = Math.min(...state.players
+      .filter(pl => pl.team !== p.team && pl.finishedRank === null)
+      .map(pl => pl.hand.length));
+    const opponentUrgent = minOpponentCards <= 5;
+    const iAmLow = p.hand.length <= 5;
+
+    // Strong team cooperation: never overtake teammate who is running out or in control
     if (lastIsTeammate && target) {
-      const teammateFinished = state.players[state.lastPlay.seat].hand.length === 0;
-      const highCard = (target.count === 1 && target.power >= 14) ||
-                       (target.count === 2 && target.power >= 13) ||
-                       (target.count === 5 && target.catWeight >= 3);
-      if (teammateFinished || highCard || Math.random() < 0.72) {
+      const tmCards = lastPlayer.hand.length;
+      if (tmCards === 0 || tmCards <= 5) {
+        executePass(seat);
+        return;
+      }
+      const strongLead = (target.count === 1 && target.power >= 12) ||
+                         (target.count === 2 && target.power >= 11) ||
+                         (target.count === 3) ||
+                         (target.count === 5 && target.catWeight >= 2);
+      if (strongLead || !iAmLow) {
         executePass(seat);
         return;
       }
     }
 
-    const moves = findCandidateMoves(p.hand, target, state.trumpRank, true);
+    // Build rank frequency map to avoid breaking strong pairs/triples/quads
+    const rankFreq = {};
+    p.hand.forEach(c => { if (!c.isWild) rankFreq[c.rank] = (rankFreq[c.rank] || 0) + 1; });
+
+    const moves = findCandidateMoves(p.hand, target, state.trumpRank, !opponentUrgent);
     if (moves.length === 0) {
       executePass(seat);
       return;
     }
 
-    // Choose best move
-    let chosen = moves[0];
-    // Avoid wasting wildcards on small beats unless necessary
-    if (target && chosen.wildUsed > 0 && p.hand.length > 6 && Math.random() < 0.65) {
-      executePass(seat);
-      return;
+    // Score each candidate move heuristically
+    function scoreMove(m) {
+      let sc = 0;
+      const ev = m.eval;
+      const breaksCombo = ev.count < 5 && m.cards.some(c => !c.isWild && rankFreq[c.rank] > ev.count);
+
+      if (!target) {
+        // Leading: clear 5-card combos first (excluding precious big bombs if hand > 8)
+        if (ev.count === 5) {
+          sc += 65 - ev.catWeight * 6 - ev.power * 0.4;
+          if (ev.catWeight >= 5 && p.hand.length > 8) sc -= 55;
+        } else if (ev.count === 3) {
+          sc += 48 - ev.power * 0.6;
+        } else if (ev.count === 2) {
+          sc += 38 - ev.power * 0.65;
+        } else {
+          sc += 24 - ev.power * 0.7;
+        }
+        // Save wildcards when leading with plenty of cards
+        if (m.wildUsed > 0 && p.hand.length > 7) sc -= 45 * m.wildUsed;
+        if (breaksCombo) sc -= 35;
+      } else {
+        // Following: prefer lowest-cost valid beat, unless opponent is urgent
+        sc += 50 - ev.power * 0.7 - ev.catWeight * 8;
+        if (breaksCombo) sc -= opponentUrgent ? 10 : 40;
+        if (m.wildUsed > 0) sc -= opponentUrgent ? 8 : (p.hand.length > 7 ? 55 * m.wildUsed : 20 * m.wildUsed);
+        // Prefer emptying hand immediately!
+        if (m.cards.length === p.hand.length) sc += 200;
+        // If opponent is urgent, encourage playing strongest card to seize control
+        if (opponentUrgent && ev.count === target.count) sc += ev.power * 0.35;
+      }
+      return sc;
     }
+
+    moves.sort((a, b) => scoreMove(b) - scoreMove(a));
+    const chosen = moves[0];
+
+    // If following and best option wastes wildcards or big trump when opponent isn't urgent, pass
+    if (target && !opponentUrgent && p.hand.length > 6) {
+      if (chosen.wildUsed > 0 && chosen.eval.catWeight < 5) {
+        executePass(seat);
+        return;
+      }
+      const usesTrumpOrJoker = chosen.cards.some(c => c.isWild || c.rank === state.trumpRank);
+      if (usesTrumpOrJoker && lastPlayer && lastPlayer.hand.length > 9 && target.count <= 2 && target.power < 13 && Math.random() < 0.55) {
+        executePass(seat);
+        return;
+      }
+    }
+
     executePlay(seat, chosen.cards, chosen.eval);
   }
 
@@ -1814,11 +2014,59 @@
 
     const attr = selectable ? `data-cid="${card.id}"` : '';
     if (card.isWild) {
-      const label = card.rank === 17 ? '大怪' : '小怪';
+      const isBig = card.rank === 17;
+      const label = isBig ? '大怪' : '小怪';
+      const svg = isBig
+        ? `<svg class="c-joker-art" viewBox="0 0 64 84" aria-hidden="true">
+            <defs>
+              <linearGradient id="bjHat" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/>
+              </linearGradient>
+              <linearGradient id="bjGold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#d97706"/>
+              </linearGradient>
+            </defs>
+            <circle cx="34" cy="40" r="24" fill="rgba(239,68,68,0.12)"/>
+            <path d="M12 34 C10 16 20 8 28 24 L34 10 L40 24 C48 8 58 16 56 34 Z" fill="url(#bjHat)" stroke="#7f1d1d" stroke-width="1.5"/>
+            <circle cx="12" cy="18" r="4.5" fill="url(#bjGold)" stroke="#92400e" stroke-width="1"/>
+            <circle cx="34" cy="9" r="4.5" fill="url(#bjGold)" stroke="#92400e" stroke-width="1"/>
+            <circle cx="56" cy="18" r="4.5" fill="url(#bjGold)" stroke="#92400e" stroke-width="1"/>
+            <ellipse cx="34" cy="43" rx="15" ry="13" fill="#fff7ed" stroke="#b91c1c" stroke-width="1.5"/>
+            <path d="M25 39 Q28 35 31 39" fill="none" stroke="#991b1b" stroke-width="2" stroke-linecap="round"/>
+            <path d="M37 39 Q40 35 43 39" fill="none" stroke="#991b1b" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="34" cy="43" r="2.6" fill="#dc2626"/>
+            <path d="M26 48 Q34 54 42 48" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>
+            <path d="M18 58 L26 68 L34 59 L42 68 L50 58 Z" fill="url(#bjGold)" stroke="#92400e" stroke-width="1.2"/>
+            <circle cx="26" cy="71" r="2.5" fill="#dc2626"/>
+            <circle cx="42" cy="71" r="2.5" fill="#dc2626"/>
+            <path d="M51 30 L52.5 33 L56 33.5 L53.5 36 L54 39.5 L51 37.8 L48 39.5 L48.5 36 L46 33.5 L49.5 33 Z" fill="#f59e0b"/>
+          </svg>`
+        : `<svg class="c-joker-art" viewBox="0 0 64 84" aria-hidden="true">
+            <defs>
+              <linearGradient id="sjHat" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#475569"/><stop offset="100%" stop-color="#1e293b"/>
+              </linearGradient>
+              <linearGradient id="sjSilver" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#e0e7ff"/><stop offset="100%" stop-color="#6366f1"/>
+              </linearGradient>
+            </defs>
+            <circle cx="34" cy="40" r="23" fill="rgba(99,102,241,0.12)"/>
+            <path d="M14 35 C14 17 24 12 31 27 L34 15 L37 27 C44 12 54 17 54 35 Z" fill="url(#sjHat)" stroke="#0f172a" stroke-width="1.5"/>
+            <circle cx="15" cy="21" r="4" fill="url(#sjSilver)" stroke="#312e81" stroke-width="1"/>
+            <circle cx="34" cy="13" r="4" fill="url(#sjSilver)" stroke="#312e81" stroke-width="1"/>
+            <circle cx="53" cy="21" r="4" fill="url(#sjSilver)" stroke="#312e81" stroke-width="1"/>
+            <ellipse cx="34" cy="44" rx="14" ry="12.5" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>
+            <circle cx="28" cy="40" r="2.2" fill="#1e293b"/>
+            <path d="M37 40 Q40 37 43 40" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/>
+            <polygon points="34,42 36.2,45.5 31.8,45.5" fill="#4f46e5"/>
+            <path d="M27 49 Q34 53 41 49" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round"/>
+            <path d="M20 59 L27 67 L34 60 L41 67 L48 59 Z" fill="url(#sjSilver)" stroke="#312e81" stroke-width="1.2"/>
+            <path d="M14 66 A7 7 0 1 0 21 57 A5 5 0 1 1 14 66 Z" fill="#6366f1"/>
+          </svg>`;
       return `<div class="${cls}" ${attr}>
         <div class="c-corner joker-text">${label}</div>
         <div class="c-wild-tag">百搭</div>
-        <div class="c-center joker-icon">${card.rank === 17 ? '🃏' : '🃟'}</div>
+        ${svg}
       </div>`;
     }
 
@@ -1974,8 +2222,53 @@
     }, 2000);
   }
 
+  function renderScores() {
+    const redLvl = RANK_LABELS[LEVEL_ORDER[state.redLevelIdx]];
+    const blueLvl = RANK_LABELS[LEVEL_ORDER[state.blueLevelIdx]];
+    const redPct = Math.round(((state.redLevelIdx + 1) / LEVEL_ORDER.length) * 100);
+    const bluePct = Math.round(((state.blueLevelIdx + 1) / LEVEL_ORDER.length) * 100);
+    document.getElementById('scoreSummaryCards').innerHTML = `
+      <div class="score-box red">
+        <div style="font-size:12px;color:#fecaca;font-weight:700;">红队总积分</div>
+        <div class="score-big" style="color:#fca5a5;">${state.redScore}</div>
+        <div style="font-size:11px;color:#e2e8f0;">当前级别：<strong>${redLvl}</strong></div>
+        <div class="lvl-bar"><div class="lvl-fill" style="width:${redPct}%;background:linear-gradient(90deg,#ef4444,#f59e0b);"></div></div>
+      </div>
+      <div class="score-box blue">
+        <div style="font-size:12px;color:#bfdbfe;font-weight:700;">蓝队总积分</div>
+        <div class="score-big" style="color:#93c5fd;">${state.blueScore}</div>
+        <div style="font-size:11px;color:#e2e8f0;">当前级别：<strong>${blueLvl}</strong></div>
+        <div class="lvl-bar"><div class="lvl-fill" style="width:${bluePct}%;background:linear-gradient(90deg,#3b82f6,#38bdf8);"></div></div>
+      </div>
+    `;
+    const list = state.players.map(p => ensurePlayerStat(p.name, p.team))
+      .sort((a, b) => b.score - a.score || b.firsts - a.firsts);
+    document.getElementById('scoreLeaderTbody').innerHTML = list.map((st, idx) => `
+      <tr>
+        <td><strong>#${idx + 1}</strong></td>
+        <td>${st.name}</td>
+        <td><span style="color:${st.team === 'red' ? '#fca5a5' : '#93c5fd'};font-weight:700;">${st.team === 'red' ? '红队' : '蓝队'}</span></td>
+        <td><strong>${st.score}</strong></td>
+        <td>${st.firsts}</td>
+        <td>${st.wins}</td>
+      </tr>
+    `).join('');
+    const histEl = document.getElementById('scoreHistoryList');
+    if (state.scoreHistory.length === 0) {
+      histEl.innerHTML = '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:12px;">暂无已结算局数，打完一局后自动记录。</div>';
+    } else {
+      histEl.innerHTML = state.scoreHistory.slice(0, 12).map(h => `
+        <div class="history-item">
+          <span><strong>第${h.round}局</strong> · 将牌${h.trump} · 头游 ${h.first}</span>
+          <span style="color:${h.winTeam === 'red' ? '#fca5a5' : '#93c5fd'};font-weight:800;">${h.winTeam === 'red' ? '红队' : '蓝队'} +${h.pts}分</span>
+        </div>
+      `).join('');
+    }
+  }
+
   function openModal(id) {
     if (id === 'modalLobby') renderLobby();
+    if (id === 'modalScores') renderScores();
     document.getElementById(id).classList.add('open');
   }
   function closeModal(id) {
@@ -2055,6 +2348,11 @@
 
   // Top bar buttons
   document.getElementById('btnLobby').addEventListener('click', () => openModal('modalLobby'));
+  document.getElementById('btnScores').addEventListener('click', () => openModal('modalScores'));
+  document.getElementById('btnResetScores').addEventListener('click', () => {
+    state.redScore = 0; state.blueScore = 0; state.redLevelIdx = 0; state.blueLevelIdx = 0;
+    state.scoreHistory = []; state.playerStats = {}; saveStats(); renderScores(); renderTopBar(); showToast('已清零战绩与积分');
+  });
   document.getElementById('btnRules').addEventListener('click', () => openModal('modalRules'));
   document.getElementById('btnSound').addEventListener('click', () => {
     soundEnabled = !soundEnabled;
@@ -2129,11 +2427,11 @@
   document.addEventListener('click', () => chatMenu.classList.remove('open'));
 
   // Boot
+  loadStats();
   initPlayers();
   startNewRound(false);
 })();
 </script>
-
 <script>
 (() => {
   // Register PWA Service Worker when served over http(s)
@@ -2213,7 +2511,11 @@
     if (selected) cls += ' selected';
     const attr = selectable ? `data-ocid="${card.id}"` : '';
     if (card.isWild) {
-      return `<div class="${cls}" ${attr}><div class="c-corner joker-text">${card.rank === 17 ? '大怪' : '小怪'}</div><div class="c-wild-tag">百搭</div><div class="c-center joker-icon">${card.rank === 17 ? '🃏' : '🃟'}</div></div>`;
+      const isBig = card.rank === 17;
+      const svg = isBig
+        ? `<svg class="c-joker-art" viewBox="0 0 64 84"><path d="M12 34 C10 16 20 8 28 24 L34 10 L40 24 C48 8 58 16 56 34 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/><circle cx="12" cy="18" r="4.5" fill="#fde047"/><circle cx="34" cy="9" r="4.5" fill="#fde047"/><circle cx="56" cy="18" r="4.5" fill="#fde047"/><ellipse cx="34" cy="43" rx="15" ry="13" fill="#fff7ed" stroke="#b91c1c" stroke-width="1.5"/><path d="M25 39 Q28 35 31 39 M37 39 Q40 35 43 39" fill="none" stroke="#991b1b" stroke-width="2" stroke-linecap="round"/><circle cx="34" cy="43" r="2.6" fill="#dc2626"/><path d="M26 48 Q34 54 42 48" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/><path d="M18 58 L26 68 L34 59 L42 68 L50 58 Z" fill="#f59e0b"/></svg>`
+        : `<svg class="c-joker-art" viewBox="0 0 64 84"><path d="M14 35 C14 17 24 12 31 27 L34 15 L37 27 C44 12 54 17 54 35 Z" fill="#334155" stroke="#0f172a" stroke-width="1.5"/><circle cx="15" cy="21" r="4" fill="#c7d2fe"/><circle cx="34" cy="13" r="4" fill="#c7d2fe"/><circle cx="53" cy="21" r="4" fill="#c7d2fe"/><ellipse cx="34" cy="44" rx="14" ry="12.5" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/><circle cx="28" cy="40" r="2.2" fill="#1e293b"/><path d="M37 40 Q40 37 43 40" fill="none" stroke="#1e293b" stroke-width="2" stroke-linecap="round"/><polygon points="34,42 36.2,45.5 31.8,45.5" fill="#4f46e5"/><path d="M27 49 Q34 53 41 49" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round"/><path d="M20 59 L27 67 L34 60 L41 67 L48 59 Z" fill="#818cf8"/></svg>`;
+      return `<div class="${cls}" ${attr}><div class="c-corner joker-text">${isBig ? '大怪' : '小怪'}</div><div class="c-wild-tag">百搭</div>${svg}</div>`;
     }
     return `<div class="${cls}" ${attr}><div class="c-corner"><span>${RANK_LABELS[card.rank]}</span><span class="suit-sm">${SUITS[card.suit]}</span></div>${isTrump ? '<div class="c-trump-tag">将</div>' : ''}<div class="c-center">${SUITS[card.suit]}</div></div>`;
   }
@@ -2402,6 +2704,28 @@
     if (n && n !== myNick) join(roomCode, n);
     socket.emit('startGame');
   };
+  
+  function renderOnlineScores() {
+    if (!room) return;
+    const redLvl = RANK_LABELS[LEVEL_ORDER[room.redLevelIdx || 0]];
+    const blueLvl = RANK_LABELS[LEVEL_ORDER[room.blueLevelIdx || 0]];
+    const redPct = Math.round((((room.redLevelIdx || 0) + 1) / LEVEL_ORDER.length) * 100);
+    const bluePct = Math.round((((room.blueLevelIdx || 0) + 1) / LEVEL_ORDER.length) * 100);
+    document.getElementById('scoreSummaryCards').innerHTML = `
+      <div class="score-box red"><div style="font-size:12px;color:#fecaca;font-weight:700;">红队总积分</div><div class="score-big" style="color:#fca5a5;">${room.redScore||0}</div><div style="font-size:11px;color:#e2e8f0;">级别：<strong>${redLvl}</strong></div><div class="lvl-bar"><div class="lvl-fill" style="width:${redPct}%;background:linear-gradient(90deg,#ef4444,#f59e0b);"></div></div></div>
+      <div class="score-box blue"><div style="font-size:12px;color:#bfdbfe;font-weight:700;">蓝队总积分</div><div class="score-big" style="color:#93c5fd;">${room.blueScore||0}</div><div style="font-size:11px;color:#e2e8f0;">级别：<strong>${blueLvl}</strong></div><div class="lvl-bar"><div class="lvl-fill" style="width:${bluePct}%;background:linear-gradient(90deg,#3b82f6,#38bdf8);"></div></div></div>`;
+    const stats = Object.values(room.playerStats || {}).sort((a,b) => b.score - a.score || b.firsts - a.firsts);
+    document.getElementById('scoreLeaderTbody').innerHTML = stats.length
+      ? stats.map((st,i)=>`<tr><td><strong>#${i+1}</strong></td><td>${st.name}</td><td style="color:${st.team==='red'?'#fca5a5':'#93c5fd'};font-weight:700;">${st.team==='red'?'红队':'蓝队'}</td><td><strong>${st.score}</strong></td><td>${st.firsts}</td><td>${st.wins}</td></tr>`).join('')
+      : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;">打完一局后自动统计个人积分</td></tr>';
+    const hist = room.scoreHistory || [];
+    document.getElementById('scoreHistoryList').innerHTML = hist.length
+      ? hist.slice(0,12).map(h=>`<div class="history-item"><span><strong>第${h.round}局</strong> · 将牌${h.trump} · 头游 ${h.first}</span><span style="color:${h.winTeam==='red'?'#fca5a5':'#93c5fd'};font-weight:800;">${h.winTeam==='red'?'红队':'蓝队'} +${h.pts}分</span></div>`).join('')
+      : '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:12px;">暂无历史记录</div>';
+  }
+  document.getElementById('btnScores').onclick = () => { renderOnlineScores(); document.getElementById('modalScores').classList.add('open'); };
+  document.getElementById('btnResetScores').onclick = () => socket.emit('resetScores');
+
   document.getElementById('btnNewGame').onclick = () => socket.emit('startGame');
   document.getElementById('btnNextRound').onclick = () => socket.emit('startGame');
   document.getElementById('btnJoinRoom').onclick = () => {
@@ -2421,4 +2745,6 @@
 })();
 </script>
 </body>
+</html>
+
 </html>
